@@ -18,22 +18,29 @@ TAG_LINE = TAG_LINE_ENV
 headers = {
     "X-Riot-Token": API_KEY
 }
+
+createdb()
+
 #riotIDからpuuidをとる
 account_url = f"https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{GAME_NAME}/{TAG_LINE}"
 puuid_response = requests.get(account_url, headers=headers)
 account_date = puuid_response.json()
+print(account_date)
 puuid = account_date["puuid"]
 #updateing_lol_match初期値設定
 match_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?count={1}"
 match_response = requests.get(match_url, headers=headers)
 updateing_latest_match = match_response.json()
 updateing_latest_match_str = updateing_latest_match[0]
+# updateing_latest_match_str = "a"
+
+timeout_setting = httpx.Timeout(20.0, connect=10.0)
+
 
 async def fetch_lol_match():
-    global updateing_latest_match_str
-    async with httpx.AsyncClient() as client:
+    global updateing_latest_match_str, GAME_NAME, TAG_LINE
+    async with httpx.AsyncClient(timeout=timeout_setting) as client:
         while True: 
-            timeout_setting = httpx.Timeout(10.0)
             #puuidからmatchIDをとる
             match_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?count={1}"
             match_response = await client.get(match_url, headers=headers)
@@ -55,11 +62,11 @@ async def fetch_lol_match():
                 win = match_bymatch_data_participant[match_list_number]["win"]
                 champion = match_bymatch_data_participant[match_list_number]["championName"]
 
-                postdb(champion, win)
+                postdb(champion, win, GAME_NAME, TAG_LINE)
 
                 send_discord()
-                updateing_latest_match = match_response_data_str
-            await asyncio.sleep(60)    
+                updateing_latest_match_str = match_response_data_str
+            await asyncio.sleep(20)    
 
 
 async def operation_confirmation():

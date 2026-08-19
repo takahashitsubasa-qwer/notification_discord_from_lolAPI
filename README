@@ -1,0 +1,5 @@
+# LoL match result notifications on Discord
+
+##概要
+leauge of legendのマッチが終了したら、結果をdiscodに通知するwebhookアプリです
+
