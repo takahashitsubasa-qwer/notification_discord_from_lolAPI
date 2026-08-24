@@ -14,13 +14,13 @@ def send_discord():
 
     win = "VICTORY"
     if (data[0][1] == 1):
-        win = "VICTORY"
+        win = "🏆VICTORY"
     else:
-        win = "DEFEAT"
+        win = "💀DEFEAT"
 
     # カード形式（Embed）のデータ
     payload = {
-        "username": "LoL戦績Bot", 
+        "username": "なかざわ敗北bot", 
         "embeds": [
             {
                 "color": 3066993, 

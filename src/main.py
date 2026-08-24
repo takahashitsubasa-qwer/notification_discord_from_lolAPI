@@ -8,65 +8,61 @@ from database import *
 from send_discord import *
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import API_KEY_ENV, GAME_NAME_ENV, TAG_LINE_ENV
+from config import *
+from components.get_puuid_from_riotID import get_puuid_from_riotID
+from components.init_updateing_lol_match import init_updateing_lol_match
 
-API_KEY =API_KEY_ENV
-
-GAME_NAME = GAME_NAME_ENV
-TAG_LINE = TAG_LINE_ENV
-
-headers = {
-    "X-Riot-Token": API_KEY
-}
+game_name = [GAME_NAME_ENV, GAME_NAME_ENV_1, GAME_NAME_ENV_2, GAME_NAME_ENV_3, GAME_NAME_ENV_4]
+tag_line = [TAG_LINE_ENV, TAG_LINE_ENV_1, TAG_LINE_ENV_2, GAME_NAME_ENV_3, GAME_NAME_ENV_4]
 
 createdb()
 
-#riotIDからpuuidをとる
-account_url = f"https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{GAME_NAME}/{TAG_LINE}"
-puuid_response = requests.get(account_url, headers=headers)
-account_date = puuid_response.json()
-print(account_date)
-puuid = account_date["puuid"]
-#updateing_lol_match初期値設定
-match_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?count={1}"
-match_response = requests.get(match_url, headers=headers)
-updateing_latest_match = match_response.json()
-updateing_latest_match_str = updateing_latest_match[0]
+puuid_list = []
+for number in range(5):
+    puuid = get_puuid_from_riotID(number)
+    puuid_list.append(puuid)
+
+updateing_latest_match_list = []
+for number in range(5):
+    puuid_now = puuid_list[number]
+    updateing_latest_match_str = init_updateing_lol_match(puuid_now)
+    updateing_latest_match_list.append(updateing_latest_match_str)
 # updateing_latest_match_str = "a"
 
 timeout_setting = httpx.Timeout(20.0, connect=10.0)
 
 
 async def fetch_lol_match():
-    global updateing_latest_match_str, GAME_NAME, TAG_LINE
+    global updateing_latest_match_list, game_name, tag_line
     async with httpx.AsyncClient(timeout=timeout_setting) as client:
         while True: 
-            #puuidからmatchIDをとる
-            match_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?count={1}"
-            match_response = await client.get(match_url, headers=headers)
-            match_response_data = match_response.json()
-            match_response_data_str = match_response_data[0]
-            if (updateing_latest_match_str != match_response_data_str):
-                # matchIDからmatch_bymatchをとる
-                match_bymatch_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/{match_response_data_str}"
-                match_bymatch_response = await client.get(match_bymatch_url, headers=headers)
-                match_bymatch_data = match_bymatch_response.json()
-                # puuid達
-                match_puuids = match_bymatch_data["metadata"]["participants"]
-                
+            for i in range(5):
+                puuid = puuid_list[i]
+                match_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids?count={1}"
+                match_response = await client.get(match_url, headers=headers)
+                match_response_data = match_response.json()
+                match_response_data_str = match_response_data[0]
+                if (updateing_latest_match_list[i] != match_response_data_str):
+                    # matchIDからmatch_bymatchをとる
+                    match_bymatch_url = f"https://asia.api.riotgames.com/lol/match/v5/matches/{match_response_data_str}"
+                    match_bymatch_response = await client.get(match_bymatch_url, headers=headers)
+                    match_bymatch_data = match_bymatch_response.json()
+                    # puuid達
+                    match_puuids = match_bymatch_data["metadata"]["participants"]
+                    
 
-                match_bymatch_data_participant = match_bymatch_data["info"]["participants"]
-                match_list_number = match_puuids.index(puuid)
+                    match_bymatch_data_participant = match_bymatch_data["info"]["participants"]
+                    match_list_number = match_puuids.index(puuid)
 
 
-                win = match_bymatch_data_participant[match_list_number]["win"]
-                champion = match_bymatch_data_participant[match_list_number]["championName"]
+                    win = match_bymatch_data_participant[match_list_number]["win"]
+                    champion = match_bymatch_data_participant[match_list_number]["championName"]
 
-                postdb(champion, win, GAME_NAME, TAG_LINE)
+                    postdb(champion, win, game_name[i], tag_line[i])
 
-                send_discord()
-                updateing_latest_match_str = match_response_data_str
-            await asyncio.sleep(20)    
+                    send_discord()
+                    updateing_latest_match_list[i] = match_response_data_str
+                await asyncio.sleep(20)    
 
 
 async def operation_confirmation():
