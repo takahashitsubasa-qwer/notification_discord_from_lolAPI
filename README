@@ -3,3 +3,6 @@
 ##概要
 leauge of legendのマッチが終了したら、結果をdiscodに通知するwebhookアプリです
 
+cd ~/programming/notification_discord_from_lolAPI
+source venv/bin/activate
+python src/main.py
